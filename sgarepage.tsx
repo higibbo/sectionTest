@@ -91,29 +91,31 @@ private onTextChange = (newText: string) => {
 private _onChange1 = (ev: React.FormEvent<HTMLInputElement>, newValue?: string) => {
   this.setState({ EmailSubject: newValue || '' });
 }
-private SendAnEmil() {
-  var imageUrl = this.props.context.pageContext.site.absoluteUrl + "/_api/v2.0/sites/" + this.props.context.pageContext.site.id._guid + "/lists/" + this.props.context.pageContext.list.id._guid + "/items/" + this.props.context.pageContext.listItem.uniqueId +"/driveItem/thumbnails/0/c99999x150/content?preferNoRedirect=true";
- 
-  if (this.state.ToEmail) {
-    sp.utility.sendEmail({
-      //Body of Email  
-      Body: "<p>Here is a News Hub article " + this.props.context.pageContext._user.displayName + " wanted to share with you.</p>" + this.state.EmailBody,
-      //Subject of Email  
-      Subject: this.state.EmailSubject,
-      //Array of string for To of Email  
-      To: this.state.ToEmail,
-      //CC: this.state.CcEmail,
-      AdditionalHeaders: {
-        "content-type": "text/html"
-      },
-    }).then(() => {
-      this.setState({ showDialog: false });
-     
-    });
-  }
-  else {
+private async SendAnEmil() {
+  if (!this.state.ToEmail || this.state.ToEmail.length === 0) {
     alert("Please Enter Valid Email ID");
+    return;
+  }
 
+  const toRecipients = (this.state.ToEmail || []).map((email: string) => ({
+    emailAddress: { address: email }
+  }));
+
+  const message = {
+    subject: this.state.EmailSubject,
+    body: { contentType: "HTML", content: "<p>Here is a News Hub article " + this.props.context.pageContext._user.displayName + " wanted to share with you.</p>" + this.state.EmailBody },
+    toRecipients: toRecipients
+  };
+
+  try {
+    const factory = this.props.context.msGraphClientFactory;
+    // For modern SPFx use getClient('3') if you need MSGraphClient V3; otherwise getClient() is fine
+    const client = await factory.getClient();
+    await client.api('/me/sendMail').post({ message });
+    this.setState({ showDialog: false });
+  } catch (err) {
+    console.error('Graph sendMail error', err);
+    alert('Error sending email: ' + (err.message || err));
   }
 }
   public render(): React.ReactElement<ISharePageWebProps> { 
